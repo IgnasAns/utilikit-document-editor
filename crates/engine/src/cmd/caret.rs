@@ -1,7 +1,9 @@
 //! Caret movement and selection.
 
 use serde_json::Value;
-use wordcraft_doc::{Pos, StoryRef};
+use wordcraft_doc::math_edit::MathPos;
+use wordcraft_doc::para::OBJ;
+use wordcraft_doc::{InlineObject, Pos, StoryRef};
 use wordcraft_layout::ViewMode;
 
 use super::{parse_pos, sel_result};
@@ -68,6 +70,7 @@ pub fn specs() -> Vec<CommandSpec> {
             sel_result(s)
         })
         .key("Escape")
+        .params(r#"{"end"?: bool (default false: collapse to the start; true: to the end)}"#)
         .pure(),
     ]
 }
@@ -118,7 +121,29 @@ fn lr(s: &mut Session, v: &Value, is_left: bool) -> CmdResult {
     if bidi_para(s) {
         return visual_lr(s, v, is_left);
     }
+    if !extend(v)
+        && !s.math_left
+        && let Some(r) = into_equation(s, is_left)
+    {
+        return r;
+    }
     mv(s, v, if is_left { left } else { right })
+}
+
+/// Left/Right onto an equation opens it, at its end from the right and at its start from the
+/// left, as in Word (#4138). Leaving it puts the caret on the far side, so the same arrow then
+/// moves on instead of going back in. A caret.left/right that itself left an equation (sent
+/// while editing one) moves on too.
+fn into_equation(s: &mut Session, is_left: bool) -> Option<CmdResult> {
+    let f = s.sel.focus.clone();
+    let off = if is_left { f.off.checked_sub(OBJ.len_utf8())? } else { f.off };
+    if !matches!(s.doc.para_at(&f)?.object_at(off), Some(InlineObject::Equation { .. })) {
+        return None;
+    }
+    s.sel = Selection::caret(Pos { off, ..f });
+    s.goal_x = None;
+    s.pending = None;
+    Some(super::equation::edit_at(s, (!is_left).then(MathPos::default)))
 }
 
 /// Left/Right in bidirectional text: one caret position to the left or right on the screen.
@@ -275,7 +300,11 @@ fn page(s: &mut Session, v: &Value, dir: i32) -> CmdResult {
     }
     let Some(c) = l.caret_on(&from, s.page_hint) else { return sel_result(s) };
     let np = if dir < 0 { c.page.saturating_sub(1) } else { (c.page + 1).min(l.pages.len().saturating_sub(1)) };
-    let to = l.hit(np, c.x, c.top + 1.0, from.story).unwrap_or(from);
+    let to = if np == c.page {
+        if dir < 0 { s.doc.start_of(from.story) } else { s.doc.end_of(from.story) }
+    } else {
+        l.hit(np, c.x, c.top + 1.0, from.story).unwrap_or(from)
+    };
     s.page_hint = np;
     apply(s, to, ext);
     sel_result(s)
@@ -323,6 +352,7 @@ fn select_all(s: &mut Session, v: &Value) -> CmdResult {
     }
     let st = s.sel.focus.story;
     s.sel = Selection { anchor: s.doc.start_of(st), focus: s.doc.end_of(st) };
+    s.pending = None;
     s.column = None;
     s.column_mode = false;
     sel_result(s)
@@ -332,6 +362,7 @@ fn select_range(s: &mut Session, v: &Value) -> CmdResult {
     let a = v.get("anchor").and_then(parse_pos).ok_or_else(|| CmdError::Params("bad `anchor`".into()))?;
     let b = v.get("focus").and_then(parse_pos).ok_or_else(|| CmdError::Params("bad `focus`".into()))?;
     s.sel = Selection { anchor: s.doc.clamp(&a), focus: s.doc.clamp(&b) };
+    s.pending = None;
     sel_result(s)
 }
 
@@ -392,6 +423,7 @@ fn select_unit(s: &mut Session, unit: Unit) -> CmdResult {
     if s.doc.para_at(&f).is_some() {
         let (a, b) = unit_range(s, &f, unit);
         s.sel = Selection { anchor: a, focus: b };
+        s.pending = None;
     }
     sel_result(s)
 }
@@ -473,7 +505,7 @@ fn drag_unit(s: &mut Session, v: &Value) -> CmdResult {
 /// Select the n-th occurrence of `text` in the body (agents: "select the word X").
 fn select_text(s: &mut Session, v: &Value) -> CmdResult {
     let needle = p::req_str(v, "text")?;
-    let n = p::u64(v, "occurrence").unwrap_or(1).max(1) as usize;
+    let n = p::u64(v, "occurrence").unwrap_or(1).max(1);
     if needle.is_empty() {
         return Err(CmdError::Params("`text` is empty".into()));
     }
@@ -486,6 +518,9 @@ fn select_text(s: &mut Session, v: &Value) -> CmdResult {
             if count == n {
                 s.sel =
                     Selection { anchor: Pos { story, path: path.clone(), off: i }, focus: Pos { story, path: path.clone(), off: i + needle.len() } };
+                // Formatting picked for the old caret doesn't carry over (as `select.word`): what
+                // replaces the selection takes its formatting.
+                s.pending = None;
                 return sel_result(s);
             }
         }
