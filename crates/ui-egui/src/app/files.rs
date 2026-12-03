@@ -1,7 +1,7 @@
 use craft::host::{PickId, Picked};
 use craft::platform::open::{DroppedFile, Intake};
 use craft::quit::{CloseAnswer, CloseGuard, CloseScope, GuardStep};
-use craft::ui::dialog::{DialogId, DialogResult, UnsavedChangesDialog};
+use craft::ui::dialog::{DialogId, DialogResult, HostedUnsavedChangesDialog, UnsavedChangesDialog};
 use craft::ui::shell::embed::CloseDecision;
 
 use super::{AutoSaveBlock, PromptSave, Value, WordApp, file_dialogs, i18n, json, keeps_everything, panes, printing};
@@ -151,7 +151,7 @@ impl WordApp {
             dialog = dialog.reason(reason);
         }
         // PLAN: assumed `WordApp::dialog_host: DialogHost`, the shown window's
-        let id = self.dialog_host.open(dialog);
+        let id = self.dialog_host.open(HostedUnsavedChangesDialog::new(dialog));
         if let Some(closing) = self.closing.as_mut() {
             closing.prompt = Some(id);
             closing.window = self.windows.shown();
@@ -246,7 +246,7 @@ impl WordApp {
         let ctx = self.ctx.clone().unwrap_or_default();
         if let Some(host) = self.window_dialog_host_mut(window) {
             host.cancel_by_id(&ctx, id);
-            let _ = host.take_by_id::<UnsavedChangesDialog>(id);
+            let _ = host.take_by_id::<HostedUnsavedChangesDialog>(id);
         }
     }
 
@@ -262,7 +262,7 @@ impl WordApp {
     /// from `logic`.
     pub(crate) fn pump_close_prompt(&mut self) {
         let Some((window, id)) = self.closing.as_ref().and_then(|c| c.prompt.map(|id| (c.window, id))) else { return };
-        let Some(result) = self.window_dialog_host_mut(window).and_then(|host| host.take_by_id::<UnsavedChangesDialog>(id)) else { return };
+        let Some(result) = self.window_dialog_host_mut(window).and_then(|host| host.take_by_id::<HostedUnsavedChangesDialog>(id)) else { return };
         if let Some(ctx) = self.ctx.as_ref() {
             crate::dialogs::chrome::forget_nudge(ctx, id);
         }
@@ -684,13 +684,31 @@ impl WordApp {
         self.autosave && self.autosave_block().is_none()
     }
 
+    /// What the AutoSave switch can't lift: [`Self::autosave_block`], less a file read from disk
+    /// here, which the switch turns on (#3307). A document opened from bytes stays blocked.
+    pub fn autosave_switch_block(&self) -> Option<AutoSaveBlock> {
+        self.autosave_block().filter(|b| *b != AutoSaveBlock::NotSavedHere || self.read_from != self.session.path)
+    }
+
     /// `file.autosave` (the AutoSave switch, and scripts): `value` turns AutoSave on or off;
     /// without it, it toggles what the switch shows. Turning it on for a document AutoSave can't
     /// cover is an error that says why, instead of a switch that is on but saves nothing (#196).
+    /// Turning it on for a file only opened here is the go-ahead a save gives (#3307), when the
+    /// document was read from that file; turning it off withdraws the go-ahead for this document.
     pub(super) fn set_autosave(&mut self, params: &Value) -> Result<Value, String> {
-        let on = params.get("value").and_then(Value::as_bool).unwrap_or(!self.autosaves());
-        if on && let Some(block) = self.autosave_block() {
-            return Err(block.reason());
+        let on = match params.get("value") {
+            None => !self.autosaves(),
+            Some(Value::Bool(on)) => *on,
+            Some(_) => return Err("`value` must be true or false".into()),
+        };
+        if on && self.autosave_block().is_some() {
+            if let Some(block) = self.autosave_switch_block() {
+                return Err(block.reason());
+            }
+            self.autosave_path = self.session.path.clone();
+        }
+        if !on {
+            self.autosave_path = None;
         }
         self.autosave = on;
         self.session.autosave = on;

@@ -99,7 +99,8 @@ let apps move windows, so there Arrange All and Side by Side only resize.
 | `ui.click` | `x?`, `y?`, `coordinates?`, `page?`, `control?`, `button?` (`left`, `right`, `secondary`, `middle`), `count?`, `hold?`, modifiers; or the `id` or `label` of a `ui.accessTree` node (with optional `button?`: `left`, `right`, `secondary`) | real pointer input at the target point or node; `hold: true` keeps the button down until `ui.release` |
 | `ui.clickText` | `page` (0-based), `x`, `y` (points from the page's top-left), `count?` | click inside a page; replies at once with `screen`, the window point it clicks (`[x, y]`), before the click is processed |
 | `ui.move` | `x`, `y`, `coordinates?`, `page?`, `rest?` (0–10 s), modifiers; or the `id` or `label` of a `ui.accessTree` node, `rest?`, modifiers | pointer move (to the point, or to the centre of the node's rect); `rest` waits that many seconds before replying; with a button held (`ui.click` with `hold`), a drag you can screenshot halfway |
-| `ui.release` | `button?` or `key?`, `x?`, `y?`, `coordinates?`, `page?`, `control?` | lets go of what `hold` keeps down (with neither `button` nor `key`, everything, modifiers too). A drag is `ui.click` with `"hold": true`, then `ui.move`, then `ui.release` |
+| `ui.drag` | `from`, `to` (each `{x?, y?, coordinates?, page?, control?}`), `button?` (`left`, `right`, `middle`), `steps?` (1–200, default 12), modifiers | one-request drag: presses at `from`, moves in even `steps` to `to`, and releases |
+| `ui.release` | `button?` or `key?`, `x?`, `y?`, `coordinates?`, `page?`, `control?` | lets go of what `hold` keeps down (with neither `button` nor `key`, everything, modifiers too). A drag you can pause or screenshot halfway is `ui.click` with `"hold": true`, then `ui.move`, then `ui.release` |
 | `ui.wheel` | `x?`, `y?`, `coordinates?`, `page?`, `control?`, `dy?`, `dx?`, `unit?` (`points`, the default, or `lines`), modifiers | mouse-wheel or trackpad scroll at the target point (`dy` < 0 scrolls down) |
 | `ui.key` | `key` (`B`, `Enter`, `Left`…), `hold?`, modifiers | key press through egui (shortcuts apply); `hold: true` keeps the key down until `ui.release` |
 | `ui.type` | `text` | typed text through egui |
@@ -204,8 +205,8 @@ Positions are `{"story": "body" | {"part": n}, "path": [block, row, cell, block,
 owns keyboard focus. Shortcuts, dialogs and document protection still apply. These methods do
 not activate the native window.
 
-`ui.click`, `ui.move`, `ui.release`, `ui.wheel`, `ui.key`, `ui.type`, `ui.ime`, `ui.capsLock`,
-`ui.drop` and `ui.focus` defer their successful replies (`"result": null`). The current app
+`ui.click`, `ui.move`, `ui.drag`, `ui.release`, `ui.wheel`, `ui.key`, `ui.type`, `ui.ime`,
+`ui.capsLock`, `ui.drop` and `ui.focus` defer their successful replies (`"result": null`). The current app
 can send a deferred reply during the final input pass, before the UI has applied that pass.
 `ui.clickText` replies at once with the window point it clicks (`"screen": [x, y]`), before
 the click is processed. `ui.type` sent after it is queued behind the click, but other requests,
