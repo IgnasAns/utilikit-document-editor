@@ -52,6 +52,32 @@ jobs:
           echo "CRAFT_FONTS_DIR=$GITHUB_WORKSPACE/craft-fonts" >> "$GITHUB_ENV"
           echo "CRAFT_FONTS_REQUIRED=1" >> "$GITHUB_ENV"
 
+      - name: Add fonts that measure like Calibri, Cambria, Arial, Times New Roman and Courier New
+        # Carlito, Caladea and Liberation from the Ubuntu archive, embedded in the web build through
+        # the craft-fonts manifest (script tag "Compat", see crates/fonts/build.rs).
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-crosextra-carlito fonts-crosextra-caladea fonts-liberation
+          add() {
+            dir="craft-fonts/fonts/$1"; pkg="$2"; family="$3"; stem="$4"
+            mkdir -p "$dir"
+            cp -L "/usr/share/doc/$pkg/copyright" "$dir/OFL.txt"
+            for style in Regular Bold Italic BoldItalic; do
+              src=$(find /usr/share/fonts -name "$stem-$style.ttf" | head -1)
+              test -f "$src"
+              cp -L "$src" "$dir/$stem-$style.ttf"
+              printf '%s | %s | fonts/%s/%s-%s.ttf | Compat | UtiliKit build\n' "$family" "$style" "$1" "$stem" "$style" >> craft-fonts/fonts/manifest.txt
+            done
+          }
+          tail -c1 craft-fonts/fonts/manifest.txt | read -r _ || echo >> craft-fonts/fonts/manifest.txt
+          add carlito fonts-crosextra-carlito Carlito Carlito
+          add caladea fonts-crosextra-caladea Caladea Caladea
+          add liberation-sans fonts-liberation "Liberation Sans" LiberationSans
+          add liberation-serif fonts-liberation "Liberation Serif" LiberationSerif
+          add liberation-mono fonts-liberation "Liberation Mono" LiberationMono
+          head -5 craft-fonts/fonts/manifest.txt; grep Compat craft-fonts/fonts/manifest.txt; dpkg -l | grep -E 'fonts-(crosextra|liberation)'; ls -l craft-fonts/fonts/{carlito,caladea,liberation-*}
+
       - name: Check out the translations at upstream's pinned revision
         run: |
           rev=$(tr -d '[:space:]' < craft-i18n.rev)

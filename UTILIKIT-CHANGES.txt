@@ -18,4 +18,8 @@ Base: WordCraft v0.19.1. Changes in this version (notice of modification, Apache
   WordCraft licence).
 - Build (.github/workflows/utilikit-web.yml): translation rows that name WordCraft, ArtCraft or Discord are
   dropped before the build, so those strings show in (rebranded) English.
+- Fonts: the web build embeds Carlito, Caladea and Liberation Sans, Serif and Mono (from the Ubuntu
+  archive, licences in OFL-carlito.txt, OFL-caladea.txt and OFL-liberation-*.txt), which measure
+  like Calibri, Cambria, Arial, Times New Roman and Courier New. Aptos is shown in Source Sans 3.
+  New documents start in Calibri. The missing-fonts box no longer opens by itself.
 - The web site ships this file with the licences and notices, without upstream's README.
