@@ -378,7 +378,7 @@ fn body(ui: &mut Ui, b: &mut FileBrowser, t: &Tokens) -> Option<Option<PathBuf>>
     if b.unavailable {
         ui.label(
             egui::RichText::new(tl!(
-                "The system file dialog isn't available, so WordCraft shows its own. To get the system dialog, install a file chooser portal (such as xdg-desktop-portal-gtk) or zenity."
+                "The system file dialog isn't available, so UtiliKit Document Editor shows its own. To get the system dialog, install a file chooser portal (such as xdg-desktop-portal-gtk) or zenity."
             ))
             .color(t.text_dim),
         );
@@ -898,7 +898,7 @@ mod tests {
     fn export_types_choose_the_format_and_the_extension() {
         let dir = scratch("export");
         let mut a = WordApp::new(Session::new(wordcraft_doc::Document::new()), Services::default());
-        a.run("text.insert", json!({"text": "Exported in WordCraft"})).unwrap();
+        a.run("text.insert", json!({"text": "Exported in UtiliKit Document Editor"})).unwrap();
         a.run("ui.fileBrowser", json!({"purpose": "export"})).unwrap();
         let b = a.file_browser.open.as_mut().expect("the built-in browser is open");
         assert_eq!(b.filters.len(), EXPORT_FORMATS.len());
@@ -932,7 +932,7 @@ mod tests {
             assert_eq!(crate::print_page::export_name(typed, "txt"), want);
         }
         a.close_file_browser(Some(path.clone()));
-        assert!(std::fs::read_to_string(&path).unwrap().contains("Exported in WordCraft"));
+        assert!(std::fs::read_to_string(&path).unwrap().contains("Exported in UtiliKit Document Editor"));
         // Word 2003 XML starts on its own type, though Word XML writes .xml too.
         let req = FileDialogRequest::Save { name: "x.xml".into(), dir: None };
         let b = FileBrowser::new(req, AfterPick::Export { ext: crate::print_page::EXPORT_WORD_2003.into() }, dir.clone(), false);

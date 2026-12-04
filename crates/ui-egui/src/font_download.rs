@@ -120,11 +120,11 @@ fn system_install_steps() -> &'static str {
     if cfg!(target_arch = "wasm32") {
         ""
     } else if cfg!(target_os = "windows") {
-        tl!("Or install it for every app: select the font files, right-click and choose Install, then restart WordCraft.")
+        tl!("Or install it for every app: select the font files, right-click and choose Install, then restart UtiliKit Document Editor.")
     } else if cfg!(target_os = "macos") {
-        tl!("Or install it for every app: double-click each font file and choose Install in Font Book, then restart WordCraft.")
+        tl!("Or install it for every app: double-click each font file and choose Install in Font Book, then restart UtiliKit Document Editor.")
     } else {
-        tl!("Or install it for every app: copy the font files to the .local/share/fonts folder in your home folder, then restart WordCraft.")
+        tl!("Or install it for every app: copy the font files to the .local/share/fonts folder in your home folder, then restart UtiliKit Document Editor.")
     }
 }
 
@@ -264,7 +264,7 @@ pub(crate) fn body(app: &mut WordApp, ui: &mut egui::Ui, fonts: &[Row], dont_sho
         let terms = tl!("Fonts come with licence terms. Read the publisher's terms on the download page: following them is up to you.");
         ui.label(egui::RichText::new(terms).small().color(t.text_dim));
         ui.add_space(12.0);
-        ui.label(egui::RichText::new(tl!("Then add it to WordCraft")).font(semibold(14.0)));
+        ui.label(egui::RichText::new(tl!("Then add it to UtiliKit Document Editor")).font(semibold(14.0)));
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             step_badge(ui, 1, &t);
